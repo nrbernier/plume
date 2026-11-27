@@ -92,6 +92,7 @@ summary{font-weight:800;cursor:pointer;min-height:28px}
 .badge{font-size:13px;font-weight:800;padding:4px 10px;border-radius:99px;background:var(--soft);color:var(--pen);white-space:nowrap}
 .pic{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:18px;padding:8px 12px}
 .emo{font-size:clamp(46px,9vh,76px);line-height:1;width:1.25em;text-align:center}
+.emo.cnt{font-size:clamp(18px,3.6vh,28px);line-height:1.1;width:6em;overflow-wrap:anywhere}
 .emo img{width:1.25em;height:1.25em;object-fit:cover;border-radius:14px;display:block}
 .themes .pic-th{width:22px;height:22px;border-radius:6px;object-fit:cover}
 .filebtn{display:inline-flex;align-items:center;cursor:pointer}
@@ -155,11 +156,15 @@ pre.fmt{background:var(--soft);border-radius:10px;padding:8px 10px;font-size:13p
     <div class="seg" role="group" aria-label="Type d'exercice">
       <button id="mMots" aria-pressed="true">Mots</button>
       <button id="mPhr" aria-pressed="false">Phrases</button>
+      <button id="mNb" aria-pressed="false">Nombres</button>
     </div>
     <button class="go" id="start"><svg class="i"><use href="#i-pen"/></svg>Commencer</button>
   </section>
   <h2>Thèmes</h2>
   <div class="themes" id="themes"></div>
+  <h2>Mes chiffres</h2>
+  <p class="sub">Touche un chiffre pour l'entraîner tout seul.</p>
+  <div class="stage"><div class="letters" id="digits"></div></div>
   <h2>Mes lettres</h2>
   <p class="sub">Touche une lettre pour l'entraîner toute seule.</p>
   <div class="stages" id="stages"></div>
@@ -267,8 +272,15 @@ Maman a un vélo bleu.|🚲
 La fusée part dans le ciel.|🚀
 Nous allons à l’école.|🎒
 Le zèbre a des rayures.|🦓`;
+/* numbers: single digits show that many objects to count; bigger numbers come once enough digits are known */
+const DIG='0123456789';
+const CNT=['🕳️','🍓','🐞','🍎','🌸','⭐','🐟','🍋','🐝','🎈'];
+const NUMS=[...DIG,...Array.from({length:11},(_,i)=>String(i+10)),'25','30','42','50','67','75','88','99','100'];
+const NUMITEMS=NUMS.map(t=>{const n=+t,cnt=n<=10;return {t,e:cnt?(n?CNT[n===10?9:n].repeat(n):CNT[0]):'',cnt,th:'',stage:-1,kind:'nombre'}});
+const numPool=()=>{const done=[...DIG].filter(d=>{const w=S.words[d];return w&&(w.lvl>=1||w.m)}).length;return NUMITEMS.filter(n=>n.t.length===1||done>=6)};
 const lower=c=>c.toLowerCase();
-const writable=c=>/\p{L}/u.test(c);
+const writable=c=>/[\p{L}0-9]/u.test(c);
+const isDigit=c=>/[0-9]/.test(c||'');
 const stageOf=c=>{c=lower(c);for(let i=0;i<STAGES.length;i++)if(STAGES[i].l.includes(c))return i;return 0};
 const itemStage=t=>Math.max(0,...[...t].filter(writable).map(stageOf));
 const WORDS=RAW.split(/\|\s*/).map(s=>{const [t,e,th]=s.trim().split(' ');return {t,e,th,stage:itemStage(t),kind:'mot'}});
@@ -340,7 +352,7 @@ function buildTpl(text,k){
   const body=ends.filter(p=>p[1]>-1.2&&p[1]<.45),cand=body.length?body:ends.length?ends:sk;let start=cand[0]||[m.xs,0];
   for(const p of cand)if(p[0]<start[0]-.02||(Math.abs(p[0]-start[0])<.02&&p[1]>start[1]))start=p;
   // word-initial round letters have no lead-in: they start at the top right of the bowl, going anticlockwise
-  const ch=lower(text[k]),initial=k===0||!writable(text[k-1]),round=initial&&'acdgoqàâô'.includes(ch);
+  const ch=lower(text[k]),initial=k===0||!writable(text[k-1])||isDigit(ch)||isDigit(text[k-1]),round=initial&&'acdgoqàâô'.includes(ch);
   const near=(q,r)=>sk.filter(p=>Math.hypot(p[0]-q[0],p[1]-q[1])<r);
   if(round&&sk.length){
     const body=sk.filter(p=>p[1]>-1.3);
@@ -409,7 +421,18 @@ const ROUTES={
   x:{s:[.17,-.71],r:[[.45,-1],[.71,-.6],[.6,-.2],[.26,-.08],null,[1.21,-.76],[.99,-1],[.71,-.6],[.85,-.1],[1.21,-.21]]},
   z:{s:[.21,-.85],r:[[.67,-.9],[.55,-.45],[.3,-.3],[.55,-.3],[.65,-.1],[.76,.6],[.6,1.7],[.21,1.3],[.35,.6],[.55,.35,1],[.75,.1,1],[.94,-.08,1]]},
   'ç':{s:[.85,-.85],r:[[.5,-1],[.17,-.5],[.45,-.1],[.8,-.12],null,[.53,0],[.67,.25],[.4,.42]]},
-  'œ':{s:[.75,-.92],r:[[.5,-1],[.21,-.5],[.5,-.12],[.9,-.25],[.94,-.6],[.85,-.85],[.94,-.5],[1.08,-.33],[1.35,-.5],[1.44,-.78],[1.2,-.9],[.99,-.8],[1.12,-.2],[1.45,-.1],[1.67,-.21]]}};
+  'œ':{s:[.75,-.92],r:[[.5,-1],[.21,-.5],[.5,-.12],[.9,-.25],[.94,-.6],[.85,-.85],[.94,-.5],[1.08,-.33],[1.35,-.5],[1.44,-.78],[1.2,-.9],[.99,-.8],[1.12,-.2],[1.45,-.1],[1.67,-.21]]},
+  // digits: start at the top, the way French schoolchildren are taught
+  0:{s:[1.15,-2.74],r:[[.55,-2.4],[.27,-1.4],[.5,-.3],[1.1,-.1],[1.8,-.9],[1.85,-2],[1.5,-2.65],[1.15,-2.74]]},
+  1:{s:[.17,-2.33],r:[[.45,-2.52],[.65,-2.52],[.71,-2.2],[.71,-1.2],[.71,-.15]]},
+  2:{s:[.32,-2.49],r:[[.8,-2.74],[1.3,-2.7],[1.55,-2.2],[1.2,-1.4],[.7,-.7],[.45,-.3],[.7,-.1],[1.57,-.09]]},
+  3:{s:[.27,-2.5],r:[[.9,-2.75],[1.5,-2.5],[1.45,-1.8],[.94,-1.55],[1.5,-1.4],[1.75,-.8],[1.3,-.15],[.8,-.1],[.4,-.25],[.22,-.44]]},
+  4:{s:[1.06,-2.77],r:[[.55,-1.8],[.25,-.92],[.9,-.9],[1.88,-.9],null,[1.59,-1.95],[1.59,-.9],[1.59,-.15]]},
+  5:{s:[.46,-2.7],r:[[.44,-1.6],[1.1,-1.65],[1.75,-1.3],[1.8,-.7],[1.1,-.12],[.3,-.44],null,[.46,-2.7],[1.65,-2.7]]},
+  6:{s:[1.65,-2.78],r:[[1,-2.55],[.55,-2],[.4,-1.2],[.6,-.35],[1.15,-.1],[1.75,-.4],[2,-1],[1.7,-1.55],[1.2,-1.6],[.7,-1.4],[.52,-1.38]]},
+  7:{s:[.2,-2.71],r:[[1,-2.71],[1.45,-2.65],[1.2,-1.9],[.8,-1],[.42,-.1]]},
+  8:{s:[1.6,-2.3],r:[[1.06,-1.54],[.4,-.95],[.2,-.55],[.6,-.15],[1.2,-.12],[1.8,-.55],[1.7,-1],[1.06,-1.54],[.45,-2.1],[.55,-2.6],[1.1,-2.75],[1.6,-2.5],[1.7,-2.3]]},
+  9:{s:[1.1,-2.75],r:[[.5,-2.4],[.33,-1.95],[.6,-1.45],[1.1,-1.25],[1.75,-1.4],[1.88,-2],[1.6,-2.62],[1.1,-2.74],[1.88,-2],[1.9,-1],[1.7,-.4],[1.1,-.1],[.62,-.1]]}};
 /* stroke order: walk the skeleton pixel by pixel from the start, going as straight as possible,
    retracing over drawn ink to reach what is left (stems of a, d, crossings of loops),
    and lifting the pen for separate parts (dots, accents, the bar of t) */
@@ -522,7 +545,7 @@ function score(strokes,tpl,free,strict,base){
   best.map=p=>[ct[0]+best.s*(p[0]-ci[0])+best.dx,ct[1]+best.s*(p[1]-ci[1])+best.dy];
   return best;
 }
-let TOL=.17,MD=3;const PASS=free=>free?.6:.66;
+let TOL=.17,MD=3;const PASS=(free,ch)=>(free?.6:.66)+(isDigit(ch)?.18:0);
 
 /* ---------- custom word lists (files or a GitHub repository) ---------- */
 const LKEY='plume.lists';let CL={};
@@ -595,7 +618,7 @@ const isSentence=t=>/[.!?…]$/.test(t)||(/^\p{Lu}/u.test(t)&&t.trim().split(/\s
 function themeCount(th){if(th.startsWith('perso:'))return customItems(th.slice(6)).length;return WORDS.filter(w=>w.stage<=S.stage&&(th==='tout'||w.th===th)).length}
 function renderHome(){
   $('#xp').textContent=S.xp;$('#streak').textContent=S.streak;
-  $('#mMots').setAttribute('aria-pressed',S.mode==='mots');$('#mPhr').setAttribute('aria-pressed',S.mode==='phrases');
+  $('#mMots').setAttribute('aria-pressed',S.mode==='mots');$('#mPhr').setAttribute('aria-pressed',S.mode==='phrases');$('#mNb').setAttribute('aria-pressed',S.mode==='nombres');
   const nS=SENT.filter(s=>s.stage<=S.stage).length;$('#mPhr').disabled=!nS;if(!nS&&S.mode==='phrases')S.mode='mots';
   const th=Object.entries(THEMES);
   if(S.theme.startsWith('perso:')&&!CL[S.theme.slice(6)])S.theme='tout';
@@ -605,7 +628,8 @@ function renderHome(){
   $('#lists').innerHTML=Object.entries(CL).map(([id,l])=>`<div class="lrow"><b>${esc(l.title)}</b><small>${l.items.length} · ${esc(l.from)}</small><button class="ghost danger" data-rm="${esc(id)}">Retirer</button></div>`).join('');
   const g=gh(),fm=$('#ghForm');if(fm&&document.activeElement?.form!==fm){for(const k of ['owner','repo','branch','folder'])fm.elements[k].value=g[k]||'';fm.elements.token.value='';fm.elements.token.placeholder=g.token?'enregistré':''}
   $('#ghForget').hidden=!g.token;
-  $('#themes').style.opacity=S.mode==='phrases'?.45:1;
+  $('#themes').style.opacity=S.mode==='mots'?1:.45;
+  $('#digits').innerHTML=[...DIG].map(c=>`<button class="lt" data-l="${c}" data-s="${letterState(c)}" aria-label="Chiffre ${c}">${c}</button>`).join('');
   $('#stages').innerHTML=STAGES.map((st,i)=>{const open=i<=S.stage;
     const words=WORDS.filter(w=>w.stage===i),done=words.filter(w=>ws(w.t).lvl>=1||ws(w.t).m).length,need=Math.ceil(words.length*.5);
     return `<div class="stage"><header>${st.n}<small>${open?(i===S.stage&&i<STAGES.length-1?`${Math.min(done,need)} / ${need} mots pour la suite`:'débloqué'):'bientôt'}</small></header>
@@ -614,13 +638,15 @@ function renderHome(){
   const wk=weakLetters().slice(0,6);$('#revWrap').hidden=!wk.length;
   $('#rev').innerHTML=wk.map(c=>`<button class="lt" data-l="${c}" aria-label="Lettre ${c}">${c}</button>`).join('')+(wk.length?'<button class="ghost" id="revGo">Réviser</button>':'');
   const st=STAGES[S.stage];
-  $('#heroT').textContent=S.mode==='phrases'?'Écrire une phrase entière':'Écrire en lettres liées';
-  $('#heroP').textContent=S.mode==='phrases'?'Une phrase, lettre après lettre. Les espaces et les points se placent tout seuls.':`Une image, un mot, une lettre à la fois. Lettres du moment : ${st.l.split('').join(' ')}`;
+  $('#heroT').textContent=S.mode==='phrases'?'Écrire une phrase entière':S.mode==='nombres'?'Écrire des nombres':'Écrire en lettres liées';
+  $('#heroP').textContent=S.mode==='phrases'?'Une phrase, lettre après lettre. Les espaces et les points se placent tout seuls.':S.mode==='nombres'?'Des chiffres d’abord, puis des nombres de plus en plus grands. On écrit un chiffre à la fois.':`Une image, un mot, une lettre à la fois. Lettres du moment : ${st.l.split('').join(' ')}`;
   document.querySelectorAll('#strict button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===S.strict));
   document.querySelectorAll('#autoV button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='1')===(S.auto!==false)));
 }
 $('#mMots').onclick=()=>{S.mode='mots';save();renderHome()};
 $('#mPhr').onclick=()=>{S.mode='phrases';save();renderHome()};
+$('#mNb').onclick=()=>{S.mode='nombres';save();renderHome()};
+$('#digits').onclick=e=>{const b=e.target.closest('.lt');if(b)letterLesson([b.dataset.l])};
 $('#themes').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.theme=b.dataset.th;S.mode='mots';save();renderHome()};
 $('#stages').onclick=e=>{const b=e.target.closest('.lt');if(b)letterLesson([b.dataset.l])};
 $('#rev').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='revGo')reviewLesson();else letterLesson([b.dataset.l])};
@@ -645,14 +671,18 @@ function mainLesson(){
     items=[...pickWeighted(fresh,Math.min(2,fresh.length),itemWeight),...pickWeighted(old,4,itemWeight)].slice(0,4);
     if(items.length<4)items.push(...pickWeighted(pool.filter(w=>!items.includes(w)),4-items.length,itemWeight));
     let ph=0;items=items.filter(w=>w.kind!=='phrase'||++ph<=2).map(w=>({...w,lvl:w.kind==='phrase'?Math.min(ws(w.t).lvl,1):ws(w.t).lvl}))}
-  else{let pool=WORDS.filter(w=>w.stage<=S.stage&&(S.theme==='tout'||w.th===S.theme));if(!pool.length)pool=WORDS.filter(w=>w.stage<=S.stage);
+  else{let pool=S.mode==='nombres'?numPool():WORDS.filter(w=>w.stage<=S.stage&&(S.theme==='tout'||w.th===S.theme));if(!pool.length)pool=WORDS.filter(w=>w.stage<=S.stage);
     const fresh=pool.filter(w=>!ws(w.t).seen),old=pool.filter(w=>ws(w.t).seen);
     items=[...pickWeighted(fresh,Math.min(2,fresh.length),itemWeight),...pickWeighted(old,4,itemWeight)].slice(0,4);
     if(items.length<4)items.push(...pickWeighted(pool.filter(w=>!items.includes(w)),4-items.length,itemWeight));
     items=items.map(w=>({...w,lvl:ws(w.t).lvl}))}
   run(items);
 }
-function letterLesson(cs){const items=[];for(const c of cs)items.push({t:c,e:'',kind:'lettre',lvl:0},{t:c+c+c,e:'',kind:'lettre',lvl:0},{t:c,e:'',kind:'lettre',lvl:1});run(items.slice(0,6))}
+function letterLesson(cs){const items=[];for(const c of cs){
+  if(isDigit(c)){const one=NUMITEMS.find(n=>n.t===c),big=NUMITEMS.filter(n=>n.t.length>1&&n.t.includes(c)),b=big[Math.random()*big.length|0];
+    items.push({...one,kind:'lettre',lvl:0},{...one,kind:'lettre',lvl:1});if(b)items.push({...b,kind:'lettre',lvl:1})}
+  else items.push({t:c,e:'',kind:'lettre',lvl:0},{t:c+c+c,e:'',kind:'lettre',lvl:0},{t:c,e:'',kind:'lettre',lvl:1})}
+  run(items.slice(0,6))}
 function reviewLesson(){const wk=weakLetters().slice(0,3);const words=pickWeighted(WORDS.filter(w=>w.stage<=S.stage&&[...w.t].some(c=>wk.includes(c))),2,itemWeight);
   run([...wk.map(c=>({t:c+c,e:'',kind:'lettre',lvl:0})),...words.map(w=>({...w,lvl:Math.max(0,ws(w.t).lvl-1)}))])}
 
@@ -664,8 +694,8 @@ function run(items){if(!items.length)return;L={items,i:0,xp:0,perfect:0};show('l
 function show(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id));if(id==='lesson')resize();else renderHome()}
 function startItem(){
   const it=L.items[L.i];L.k=-1;L.done=[];L.errs=0;L.hints=0;L.tries=0;L.strokes=[];L.lvl=it.lvl;
-  const em=$('#emo');em.textContent=it.img?'':(it.e||'');if(it.img){const im=new Image();im.src=it.img;im.alt='';em.appendChild(im)}em.style.display=it.img||it.e?'':'none';
-  $('#lvl').textContent=it.kind==='lettre'?'Lettre '+lower(it.t[0]):LV[it.lvl];
+  const em=$('#emo');em.className=it.cnt?'emo cnt':'emo';em.textContent=it.img?'':(it.e||'');if(it.img){const im=new Image();im.src=it.img;im.alt='';em.appendChild(im)}em.style.display=it.img||it.e?'':'none';
+  $('#lvl').textContent=it.kind==='lettre'?(isDigit(it.t[0])?(it.t.length>1?'Nombre ':'Chiffre ')+it.t:'Lettre '+lower(it.t[0])):LV[it.lvl];
   $('#prog').style.width=L.i/L.items.length*100+'%';
   if(it.lvl===2||it.kind==='phrase')speak(it.t);
   nextLetter(true);
@@ -748,8 +778,8 @@ function draw(){
 }
 function drawWord(){
   const it=L.items[L.i],g=wx,w=wl.width/DPR,h=wl.height/DPR;g.setTransform(DPR,0,0,DPR,0,0);g.clearRect(0,0,w,h);
-  const full=meas(it.t),u=Math.min(h/3.75,(w-8)/full);// u = unit in px (font size = 2u); 2.3u above the baseline, 1.35u below
-  g.font=`${2*u}px ${FONT}`;const by=(h-3.65*u)/2+2.3*u,x0=Math.max(4,(w-full*u)/2);
+  const full=meas(it.t),dg=/[0-9]/.test(it.t),u=Math.min(h/(dg?4.4:3.75),(w-8)/full);// u = unit in px (font size = 2u); 2.3u above the baseline, 1.35u below
+  g.font=`${2*u}px ${FONT}`;const by=dg?(h-4.25*u)/2+2.9*u:(h-3.65*u)/2+2.3*u,x0=Math.max(4,(w-full*u)/2);
   const xA=meas(it.t.slice(0,L.k))*u,xB=meas(it.t.slice(0,L.k+1))*u;
   const hide=L.lvl===2&&it.kind!=='lettre';
   g.save();g.beginPath();g.rect(0,0,x0+xA,h);g.clip();g.fillStyle=css('--pen');g.fillText(it.t,x0,by);g.restore();
@@ -784,14 +814,14 @@ const PRAISE=['Bravo !','Super !','Très bien !','Magnifique !','Oui !'];
 function autoCheck(){
   if(!L||!cur||L.busy||L.review||active!==null||!L.strokes.length)return;
   const free=!L.showGuide,r=score(L.strokes,cur,free,S.strict);
-  if(r.F>=PASS(free)+.04&&r.co>=.8&&!r.why)validate(r);
+  if(r.F>=PASS(free,cur.ch)+.04&&r.co>=.8&&!r.why)validate(r);
 }
 function validate(pre){
   if(!L||!cur||L.busy||L.review)return;clearTimeout(autoT);
   if(!L.strokes.length){msg('Écris la lettre avec ton doigt','');return}
   const it=L.items[L.i],free=!L.showGuide,r=pre&&pre.F!==undefined?pre:score(L.strokes,cur,free,S.strict);
   const ch=lower(cur.ch),st=ls(ch);st.n++;
-  if(r.F>=PASS(free)){
+  if(r.F>=PASS(free,cur.ch)){
     st.e=st.e*.7+Math.min(1,r.F)*.3;
     L.done[L.k]=L.strokes.map(s=>s.map(r.map));chime(1);burst();
     msg(r.F>.85?PRAISE[Math.random()*5|0]:'Bien !','ok');L.peek=false;
