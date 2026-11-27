@@ -6,8 +6,8 @@ Mobile web app for French schoolchildren to practise joined-up cursive (*lettres
 - Three levels per word: **avec guide** (trace track, dotted lines, start dot) → **avec modèle** (word shown) → **de mémoire** (picture + spoken word).
 - Letters unlock in stages (i u t l e n m r → o a c d → s p b → v f h j → rare letters → accents); ~100 words in five themes, plus short sentences.
 - Per-letter tracking: weak letters are shown under *À revoir* and come back more often. Points, stars and a daily streak.
-- **Nombres** mode and a *Mes chiffres* grid: digits 0–9 (with objects to count), then 10–100. Digits start at the top with the stroke order taught in France; look-alikes (3/5/6/8) are checked more strictly.
-- Progress is stored in the browser (localStorage) only.
+- **Nombres** mode and a *Mes chiffres* grid: digits 0–9 (with objects to count), then 10–100. Digits start at the top with the stroke order taught in France; a digit is refused when it looks more like another digit (3/5/6/8…).
+- Progress is stored in the browser (localStorage) only. Settings → *Recharger l’app* fetches the newest version (useful for the home-screen app) and keeps progress.
 
 ## Custom word lists
 
